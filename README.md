@@ -6,8 +6,8 @@ Orquesta las dos escenas mutuamente excluyentes del nodo GPU `obvius-lab`. Es la
 
 | Escena | Trigger | LLM | GPUs LLM | Voz |
 |---|---|---|---|---|
-| `personal` | `permod`, `modo personal` | Gemma4 E4B Voice (`p1786802313582`) | GPU0 | `voice-stack.target` activo; ASR/TTS GPU1 |
-| `technical` | `promod`, `modo técnico` | Qwen3.8 MTP-Vision (`p1786791561042`) | GPU0+GPU1 | parada completamente |
+| `personal` | `permod`, `modo personal` | Gemma4 E4B Voice (`p1786802313582`) | GPU0 | inicia bajo demanda `voice-stack.target` + watchdog; ASR/TTS GPU1 |
+| `technical` | `promod`, `modo técnico` | Qwen3.8 MTP-Vision (`p1786791561042`) | GPU0+GPU1 | detiene voz y watchdog completamente |
 
 ## Uso
 
@@ -31,7 +31,7 @@ python3 orchestrator.py technical --dry-run
 2. Cambia `CUDA_VISIBLE_DEVICES` mediante la API oficial de llama-monitor.
 3. Detiene y arranca llama-server mediante llama-monitor con el preset objetivo.
 4. Verifica health, preset activo y GPUs físicas del proceso LLM.
-5. En `personal`, inicia `voice-stack.target`, su watchdog y ejecuta el preflight de voz.
+5. En `personal`, inicia bajo demanda `voice-stack.target`, su watchdog y ejecuta el preflight de voz. Ninguno queda habilitado al boot; en `technical` ambos se detienen.
 6. Si falla un paso, intenta **un único rollback** al preset, visibilidad GPU y estado de voz anterior. No entra en bucles de reintento.
 
 ## Invariantes

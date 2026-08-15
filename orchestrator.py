@@ -35,6 +35,7 @@ VOICE_UNITS = (
     "qwen-tts.service",
     "qwen-voice-agent.service",
     "voice-web.service",
+    "voice-local-tls.service",
 )
 
 
@@ -276,6 +277,10 @@ def switch_llama(scene: dict[str, Any], dry_run: bool = False) -> bool:
         raise OrchestrationError("target llama-server did not become healthy")
     if not wait_for(lambda: llama_gpu_set() == set(llama["expected_gpus"]), 45, "LLM GPU topology"):
         raise OrchestrationError(f"LLM is on GPU {sorted(llama_gpu_set())}, expected {llama['expected_gpus']}")
+    current = monitor_settings()
+    result = api_json("/api/settings", method="PUT", payload={**current, "preset_id": llama["preset_id"]})
+    if not isinstance(result, dict) or not result.get("ok"):
+        raise OrchestrationError(f"failed to persist active preset: {result}")
     if monitor_settings().get("preset_id") != llama["preset_id"]:
         raise OrchestrationError("llama-monitor active preset ID differs from target")
     log(f"llama preset '{llama['preset_name']}' healthy on GPU {llama['expected_gpus']}")
@@ -288,11 +293,19 @@ def stop_voice_stack(dry_run: bool = False) -> bool:
         return True
     if not systemctl("stop", "voice-stack.target", timeout=90):
         return False
+    # The timer may have been started manually while its target was inactive.
+    # Stop it explicitly so the technical scene cannot retain a background watchdog.
+    if is_active("voice-watchdog.timer") and not systemctl("stop", "voice-watchdog.timer", timeout=30):
+        return False
     # Also clean any unit manually started outside the target.
     for unit in VOICE_UNITS:
         if is_active(unit) and not systemctl("stop", unit, timeout=60):
             return False
-    if not wait_for(lambda: all(not is_active(unit) for unit in VOICE_UNITS), 90, "voice services to stop"):
+    if not wait_for(
+        lambda: not is_active("voice-watchdog.timer") and all(not is_active(unit) for unit in VOICE_UNITS),
+        90,
+        "voice services and watchdog to stop",
+    ):
         return False
     log("voice stack stopped")
     return True
@@ -361,6 +374,8 @@ def scene_issues(scene: dict[str, Any], include_preflight: bool = False) -> list
     else:
         if is_active(voice["target"]):
             issues.append(f"{voice['target']} must be inactive")
+        if is_active(voice["watchdog_timer"]):
+            issues.append(f"{voice['watchdog_timer']} must be inactive")
         active_units = [unit for unit in VOICE_UNITS if is_active(unit)]
         if active_units:
             issues.append("voice units active: " + ", ".join(active_units))
@@ -405,6 +420,10 @@ def restore(previous: Snapshot) -> None:
                 raise OrchestrationError(f"rollback start refused: {result}")
             if not wait_for(lambda: http_healthy("http://127.0.0.1:8080/health", timeout=5), 240, "rollback LLM health"):
                 raise OrchestrationError("rollback LLM health failed")
+            current = monitor_settings()
+            result = api_json("/api/settings", method="PUT", payload={**current, "preset_id": previous.preset_id})
+            if not isinstance(result, dict) or not result.get("ok"):
+                raise OrchestrationError(f"rollback could not persist preset: {result}")
         if previous.voice_was_active:
             personal = load_scene("personal")
             start_voice_stack(personal)
