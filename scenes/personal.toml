@@ -1,0 +1,24 @@
+# Scene: Personal Voice Assistant
+# Invariant: GPU0 is exclusively llama-server; GPU1 is exclusively ASR + TTS.
+
+[meta]
+id = "personal"
+name = "Personal Voice Assistant"
+description = "Gemma4 E4B on GPU0 + hardened LiveKit/Qwen voice stack on GPU1"
+
+[voice]
+target = "voice-stack.target"
+watchdog_timer = "voice-watchdog.timer"
+expected = "active"
+preflight = "/home/obvius-lab/qwen-voice-agent/scripts/voice-preflight.py"
+
+[llama]
+preset_id = "p1786802313582"
+preset_name = "Gemma4 E4B Voice GPU0"
+visible_devices = "0"
+expected_gpus = [0]
+expected_split_mode = "none"
+expected_main_gpu = 0
+expected_tensor_split = ""
+health_url = "http://127.0.0.1:8080/health"
+health_timeout = 180

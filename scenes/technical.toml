@@ -1,0 +1,22 @@
+# Scene: Technical Agent
+# Invariant: voice stack is stopped; Qwen3.8-27B owns GPU0 + GPU1.
+
+[meta]
+id = "technical"
+name = "Technical Agent"
+description = "Qwen3.8-27B MTP-Vision split across GPU0 + GPU1; voice stack stopped"
+
+[voice]
+target = "voice-stack.target"
+watchdog_timer = "voice-watchdog.timer"
+expected = "inactive"
+
+[llama]
+preset_id = "p1786791561042"
+preset_name = "3.8 MTP-Vision 128K"
+visible_devices = "0,1"
+expected_gpus = [0, 1]
+expected_split_mode = ""
+expected_tensor_split = "0.50,0.50"
+health_url = "http://127.0.0.1:8080/health"
+health_timeout = 240
