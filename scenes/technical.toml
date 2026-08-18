@@ -12,7 +12,7 @@ watchdog_timer = "voice-watchdog.timer"
 expected = "inactive"
 
 [llama]
-preset_id = "p1786791561042"
+preset_id = "p1786818281406"
 preset_name = "3.8 MTP-Vision 128K"
 visible_devices = "0,1"
 expected_gpus = [0, 1]
